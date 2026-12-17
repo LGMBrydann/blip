@@ -138,7 +138,6 @@ img.emote{display:inline-block;height:32px;width:auto;margin:0;border-radius:0;v
     <strong id="authTitle">Create your Yapnook account</strong>
     <input id="authName" maxlength="20" placeholder="Name" autocomplete="username" aria-label="Name">
     <input id="authPass" type="password" maxlength="100" placeholder="Password (8+ characters)" autocomplete="new-password" aria-label="Password">
-    <input id="authCode" placeholder="Invite code (new accounts only)" aria-label="Invite code">
     <p class="muted" id="authError" role="alert"></p>
     <div class="row"><button class="primary" id="authGo">Create account</button><button type="button" id="authSwitch">I already have an account</button></div>
   </form>
@@ -346,7 +345,6 @@ $('authSwitch').onclick = () => {
   $('authTitle').textContent = signing ? 'Sign in to Yapnook' : 'Create your Yapnook account';
   $('authGo').textContent = signing ? 'Sign in' : 'Create account';
   $('authSwitch').textContent = signing ? 'Create a new account' : 'I already have an account';
-  $('authCode').hidden = signing;
   $('authPass').autocomplete = signing ? 'current-password' : 'new-password';
   $('authError').textContent = '';
 };
@@ -355,7 +353,7 @@ $('auth').onsubmit = async e => {
   try {
     token = '';
     $('authError').textContent = '';
-    const data = await call(signing ? 'login' : 'signup', { name: $('authName').value, pass: $('authPass').value, code: $('authCode').value.trim() });
+    const data = await call(signing ? 'login' : 'signup', { name: $('authName').value, pass: $('authPass').value });
     save('yapnook.token', token = data.token);
     $('authPass').value = '';
     await refresh();

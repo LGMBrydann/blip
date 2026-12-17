@@ -55,7 +55,6 @@ export default {
         await q('UPDATE users SET fails=0 WHERE id=?', user.id).run();
         return login(user.id);
       }
-      if (!env.INVITE_CODE || body.code !== env.INVITE_CODE) return fail('Wrong invite code', 403);
       if (!/^[\p{L}\p{N}_ .-]{2,20}$/u.test(name)) return fail('Names are 2 to 20 letters or numbers');
       if (pass.length < 8) return fail('Password needs at least 8 characters');
       if (user) return fail('That name is taken');
