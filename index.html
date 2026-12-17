@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blip</title>
+<style>
+:root{--bg:#f4f2fb;--card:#fff;--text:#1d1a2b;--muted:#6d6884;--line:#e2deef;--accent:#6a45e8}
+@media (prefers-color-scheme:dark){:root{--bg:#121019;--card:#1c1928;--text:#eeecf7;--muted:#a09bb8;--line:#2e2a40;--accent:#9a7dff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+h1{color:var(--accent);margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+input,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+textarea{resize:vertical;min-height:80px;margin-top:8px}
+button{font:inherit;cursor:pointer;border:0;border-radius:999px;padding:8px 14px;background:none;color:var(--muted)}
+button.primary{background:var(--accent);color:#fff;font-weight:600}
+.row{display:flex;align-items:center;gap:8px;margin-top:8px}
+.spread{justify-content:space-between}
+.muted{color:var(--muted);font-size:14px}
+.head{display:flex;align-items:center;gap:10px}
+.avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
+p{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0}
+.liked{color:#e0457b;font-weight:600}
+.reply{border-left:3px solid var(--line);padding-left:10px;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Blip</h1>
+  <form class="card" id="composer">
+    <input id="name" maxlength="20" placeholder="Your name" aria-label="Your name">
+    <textarea id="text" maxlength="200" placeholder="What's happening?" aria-label="New post"></textarea>
+    <div class="row spread"><span class="muted" id="count">200 left</span><button class="primary">Post</button></div>
+  </form>
+  <div id="feed"></div>
+  <p class="muted">Posts are saved only in this browser. Other people can't see them yet.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+let posts = load('blip.posts', [{ id: 1, name: 'Blip', text: 'Welcome to Blip! Write your first post above.', time: Date.now(), liked: false, replies: [] }]);
+$('name').value = load('blip.name', '');
+
+function el(tag, props = {}, ...kids) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids);
+  return node;
+}
+function ago(t) {
+  const m = Math.floor((Date.now() - t) / 60000);
+  return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 1440 ? Math.floor(m / 60) + 'h' : Math.floor(m / 1440) + 'd';
+}
+const myName = () => $('name').value.trim() || 'Anonymous';
+function avatar(name) {
+  const hue = [...name].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0);
+  const a = el('div', { className: 'avatar' }, [...name][0].toUpperCase());
+  a.style.background = `hsl(${hue} 55% 45%)`;
+  return a;
+}
+const head = item => el('div', { className: 'head' }, avatar(item.name), el('strong', {}, item.name), el('span', { className: 'muted' }, ago(item.time)));
+function update() { save('blip.posts', posts); render(); }
+
+let openId = null;
+function render() {
+  $('feed').replaceChildren(...posts.map(post => {
+    const like = el('button', { type: 'button', className: post.liked ? 'liked' : '', onclick: () => { post.liked = !post.liked; update(); } }, post.liked ? '♥ Liked' : '♡ Like');
+    const reply = el('button', { type: 'button', onclick: () => { openId = openId === post.id ? null : post.id; render(); } }, `Reply (${post.replies.length})`);
+    const del = el('button', { type: 'button', onclick: () => { if (confirm('Delete this post?')) { posts = posts.filter(p => p !== post); update(); } } }, 'Delete');
+    const card = el('article', { className: 'card' }, head(post), el('p', {}, post.text), el('div', { className: 'row' }, like, reply, del));
+    card.append(...post.replies.map(r => el('div', { className: 'reply' }, head(r), el('p', {}, r.text))));
+    if (openId === post.id) {
+      const input = el('input', { maxLength: 200, placeholder: 'Write a reply', ariaLabel: 'Reply' });
+      card.append(el('form', { className: 'row', onsubmit: e => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        post.replies.push({ name: myName(), text, time: Date.now() });
+        update();
+      } }, input, el('button', { className: 'primary' }, 'Send')));
+    }
+    return card;
+  }));
+}
+$('name').oninput = () => save('blip.name', $('name').value);
+$('text').oninput = () => $('count').textContent = `${200 - $('text').value.length} left`;
+$('composer').onsubmit = e => {
+  e.preventDefault();
+  const text = $('text').value.trim();
+  if (!text) return;
+  posts.unshift({ id: Date.now(), name: myName(), text, time: Date.now(), liked: false, replies: [] });
+  $('text').value = '';
+  $('text').oninput();
+  update();
+};
+render();
+</script>
+</body>
+</html>
