@@ -332,7 +332,7 @@ desktop.addEventListener('change', setDevice);
 setDevice();
 // Built once and only hidden afterwards, so music keeps playing while it is out of sight.
 function showPlayer(open) {
-  if (open && !$('player').firstChild) $('player').append(el('iframe', { src: 'https://open.spotify.com/embed/playlist/7250D7JDqeuCzzbxTRfuoL', title: 'Spotify playlist', allow: 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture' }));
+  if (open && !$('player').firstChild) $('player').append(el('iframe', { src: 'https://open.spotify.com/embed/playlist/4Wr9VyTmq256htVLo48EB3', title: 'Spotify playlist', allow: 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture' }));
   $('player').classList.toggle('open', open);
   $('musicBtn').setAttribute('aria-expanded', open);
 }
