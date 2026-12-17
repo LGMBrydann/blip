@@ -1,4 +1,4 @@
-const SITE = 'https://raw.githubusercontent.com/LGMBrydann/blip/main/';
+const SITE = 'https://raw.githubusercontent.com/LGMBrydann/blip/main/'; // Yapnook
 const FILES = { '': ['index.html', 'text/html'], 'manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'], 'icon.svg': ['icon.svg', 'image/svg+xml'], 'sw.js': ['sw.js', 'text/javascript'] };
 const EMOJI = ['❤️', '😂', '🔥', '😮', '😢'];
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -79,7 +79,8 @@ export default {
         all('SELECT post_id FROM saves WHERE user_id=?', me.id)
       ]);
       const saved = new Set(saves.map(s => s.post_id));
-      return json({ me, posts: posts.map(p => {
+      const emotes = await all('SELECT name,id FROM emotes LIMIT 500');
+      return json({ me, emotes, posts: posts.map(p => {
         const mine = p.user_id === me.id, rx = reactions.filter(r => r.post_id === p.id), pv = votes.filter(v => v.post_id === p.id);
         const counts = {};
         rx.forEach(r => counts[r.emoji] = (counts[r.emoji] || 0) + 1);
@@ -97,6 +98,13 @@ export default {
 
     if (action === 'logout') { await q('DELETE FROM sessions WHERE token=?', token).run(); return done(); }
     if (action === 'profile') { await q('UPDATE users SET emoji=?,bio=? WHERE id=?', clip(body.emoji, 8), clip(body.bio, 100), me.id).run(); return done(); }
+    if (action === 'emote') {
+      const name = clip(body.name, 100);
+      if (!/^\S{1,100}$/.test(name) || !/^[0-9A-Za-z]{24,32}$/.test(body.id || '')) return fail('Bad emote');
+      await q('INSERT OR IGNORE INTO emotes(name,id) VALUES(?,?)', name, body.id).run();
+      const kept = await q('SELECT id FROM emotes WHERE name=?', name).first();
+      return kept.id === body.id ? done() : fail('A different emote already uses that name');
+    }
     const last = await q('SELECT MAX(time) AS t FROM (SELECT time FROM posts WHERE user_id=?1 UNION ALL SELECT time FROM replies WHERE user_id=?1)', me.id).first();
     const tooFast = Date.now() - (last?.t || 0) < 3000;
     if (action === 'post') {

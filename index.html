@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Blip</title>
+<title>Yapnook</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <meta name="theme-color" content="#6a45e8">
@@ -117,6 +117,13 @@ html.desktop #bar button{overflow:visible;width:54px;height:54px;padding:0;flex:
 html.desktop #bar button::after{content:attr(aria-label);left:calc(100% + 14px);top:50%;bottom:auto;width:auto;transform:translate(-8px,-50%);white-space:nowrap;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:14px;opacity:0;transition:opacity .2s,transform .2s}
 html.desktop #bar button:hover::after,html.desktop #bar button:focus-visible::after{left:calc(100% + 14px);opacity:1;transform:translate(0,-50%)}
 .btn{display:inline-block}
+.logo{display:flex;align-items:center;gap:8px}
+.logo img{width:34px;margin:0;border-radius:9px}
+img.emote{display:inline-block;height:32px;width:auto;margin:0;border-radius:0;vertical-align:middle}
+#picker{position:fixed;z-index:8;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:480px;margin:auto;background:var(--card);animation:enter .35s}
+#emoteGrid{display:flex;flex-wrap:wrap;gap:4px;max-height:220px;overflow-y:auto}
+#emoteGrid button{padding:4px;border-radius:8px}
+#emoteGrid img{pointer-events:none}
 </style>
 </head>
 <body>
@@ -124,10 +131,10 @@ html.desktop #bar button:hover::after,html.desktop #bar button:focus-visible::af
 <div class="orb" style="background:#ff6fa8;top:40%;right:-120px;animation-delay:-5s"></div>
 <div class="orb" style="background:#4fb4ff;bottom:-80px;left:10%;animation-delay:-9s"></div>
 <main>
-  <div class="row spread"><h1>Blip</h1><div><button id="themeBtn">🌓 Theme</button></div></div>
+  <div class="row spread"><div class="logo"><img src="icon.svg" alt=""><h1>Yapnook</h1></div><div><button id="themeBtn">🌓 Theme</button></div></div>
 
   <form class="card" id="auth" hidden>
-    <strong>Sign in to Blip</strong>
+    <strong>Sign in to Yapnook</strong>
     <input id="authName" maxlength="20" placeholder="Name" autocomplete="username" aria-label="Name">
     <input id="authPass" type="password" maxlength="100" placeholder="Password (8+ characters)" autocomplete="current-password" aria-label="Password">
     <input id="authCode" placeholder="Invite code (new accounts only)" aria-label="Invite code">
@@ -151,7 +158,7 @@ html.desktop #bar button:hover::after,html.desktop #bar button:focus-visible::af
       <input class="opt" maxlength="40" placeholder="Choice 3 (optional)"><input class="opt" maxlength="40" placeholder="Choice 4 (optional)">
     </div>
     <div class="row spread">
-      <div><label class="btn">📷 Photo<input type="file" id="photo" accept="image/*" hidden></label><button type="button" id="pollBtn">📊 Poll</button></div>
+      <div><label class="btn">📷 Photo<input type="file" id="photo" accept="image/*" hidden></label><button type="button" id="pollBtn">📊 Poll</button><button type="button" id="emoteBtn">😎 7TV</button></div>
       <div><span class="muted" id="count">280</span> <button class="primary">Post</button></div>
     </div>
   </form>
@@ -160,23 +167,29 @@ html.desktop #bar button:hover::after,html.desktop #bar button:focus-visible::af
   <div class="row" id="trends"></div>
   <div id="feed"></div>
   <nav id="bar">
-    <div id="brand"><img src="icon.svg" alt=""><strong>Blip</strong></div>
+    <div id="brand"><img src="icon.svg" alt=""><strong>Yapnook</strong></div>
     <button id="homeBtn" aria-label="Home">🏠</button><button id="searchBtn" aria-label="Search">🔍</button>
     <button id="composeBtn" class="primary" aria-label="Write a post">✚</button><button id="musicBtn" aria-label="Music" aria-expanded="false">🎵</button><button id="sideTheme" aria-label="Theme">🌓</button><button id="profileBtn" aria-label="Profile">👤</button>
   </nav>
   </div>
 </main>
+<section class="card" id="picker" hidden aria-label="7TV emotes">
+  <div class="row spread"><strong>7TV emotes</strong><button type="button" id="closePicker" aria-label="Close">✕</button></div>
+  <input id="emoteSearch" type="search" placeholder="Search, or paste a 7tv.app emote link" aria-label="Search 7TV emotes">
+  <p class="muted" id="emoteStatus"></p>
+  <div id="emoteGrid"></div>
+</section>
 <div id="player"></div>
 <script>
 const $ = id => document.getElementById(id);
 const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const EMOJI = ['❤️', '😂', '🔥', '😮', '😢'];
-let token = load('blip.token', ''), me = {}, posts = [];
+let token = load('yapnook.token', ''), me = {}, posts = [];
 let tab = 'Latest', openId = null, image = '', popped = '', lastFeed = '';
 const shown = new Set();
 
-function signedOut() { token = ''; save('blip.token', ''); posts = []; $('app').hidden = true; $('player').replaceChildren(); $('player').classList.remove('open'); $('auth').hidden = false; }
+function signedOut() { token = ''; save('yapnook.token', ''); posts = []; $('app').hidden = true; $('picker').hidden = true; $('player').replaceChildren(); $('player').classList.remove('open'); $('auth').hidden = false; }
 async function call(path, body) {
   const res = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
@@ -191,6 +204,7 @@ async function refresh() {
   lastFeed = snapshot;
   if (same) return;
   me = data.me; posts = data.posts;
+  data.emotes.forEach(e => emotes.set(e.name, e.id));
   if ($('app').hidden && desktop.matches) showPlayer(true);
   $('auth').hidden = true; $('app').hidden = false;
   $('who').textContent = me.name + (me.admin ? ' (admin)' : '');
@@ -240,12 +254,15 @@ function avatar(item) {
   return a;
 }
 const head = item => el('div', { className: 'head' }, avatar(item), el('strong', {}, item.name), el('span', { className: 'muted' }, ago(item.time) + (item.edited ? ' · edited' : '')));
+const emotes = new Map(), globals = new Map();
+const emoteImg = (name, id) => el('img', { src: `https://cdn.7tv.app/emote/${encodeURIComponent(id)}/2x.webp`, alt: name, title: name, className: 'emote', loading: 'lazy' });
 const tagsIn = text => text.match(/#[\p{L}\p{N}_]+/gu) || [];
 function search(q) { $('search').value = q; render(); }
 function rich(text) {
   return el('p', {}, ...text.split(/(#[\p{L}\p{N}_]+|https?:\/\/\S+)/u).map(part =>
     part.startsWith('#') && part.length > 1 ? btn(part, () => search(part), 'tag') :
-    /^https?:\/\//.test(part) ? el('a', { href: part, target: '_blank', rel: 'noopener', className: 'tag' }, part) : part));
+    /^https?:\/\//.test(part) ? el('a', { href: part, target: '_blank', rel: 'noopener', className: 'tag' }, part) : part).flatMap(part =>
+    typeof part !== 'string' ? [part] : part.split(/(\s+)/).map(word => emotes.has(word) ? emoteImg(word, emotes.get(word)) : word)));
 }
 function pollView(post) {
   const { options, voted } = post.poll, total = options.reduce((n, o) => n + o.votes, 0);
@@ -276,7 +293,7 @@ function card(post) {
   node.append(actions, ...post.replies.map(r => el('div', { className: 'reply' }, head(r), rich(r.text), ...r.canDelete ? [btn('Delete reply', e => { if (confirm('Delete this reply?')) fadeAct(e.target.closest('.reply'), 'delreply/' + r.id); })] : [])));
   if (openId === post.id) {
     const input = el('input', { id: 'replyInput', maxLength: 280, placeholder: 'Write a reply', ariaLabel: 'Reply' });
-    node.append(el('form', { onsubmit: async e => {
+    node.append(btn('😎 7TV', () => openPicker(input)), el('form', { onsubmit: async e => {
       e.preventDefault();
       const text = input.value.trim();
       if (text && await act('reply/' + post.id, { text })) { openId = null; render(); }
@@ -326,21 +343,59 @@ $('auth').onsubmit = async e => {
   try {
     token = '';
     const data = await call(e.submitter?.value || 'login', { name: $('authName').value, pass: $('authPass').value, code: $('authCode').value.trim() });
-    save('blip.token', token = data.token);
+    save('yapnook.token', token = data.token);
     $('authPass').value = '';
     await refresh();
   } catch (err) { alert(err.message); }
 };
-const theme = load('blip.theme', '');
+const theme = load('yapnook.theme', '');
 if (theme) document.documentElement.dataset.theme = theme;
 $('themeBtn').onclick = $('sideTheme').onclick = () => {
   const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-  save('blip.theme', document.documentElement.dataset.theme = dark ? 'light' : 'dark');
+  save('yapnook.theme', document.documentElement.dataset.theme = dark ? 'light' : 'dark');
 };
 $('search').oninput = render;
-$('text').value = load('blip.draft', '');
-$('text').oninput = () => { $('count').textContent = 280 - $('text').value.length; save('blip.draft', $('text').value); };
+$('text').value = load('yapnook.draft', '');
+$('text').oninput = () => { $('count').textContent = 280 - $('text').value.length; save('yapnook.draft', $('text').value); };
 $('text').oninput();
+let target = $('text'), searchTimer;
+async function seven(path, body) {
+  const res = await fetch('https://7tv.io/v3/' + path, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error('7TV ' + res.status);
+  return res.json();
+}
+async function pick(name, id) {
+  const input = target;
+  if (globals.get(name) !== id) {
+    // Saved for everyone, so the name shows as the same picture to all members.
+    try { await call('emote', { name, id }); emotes.set(name, id); } catch (e) { return alert(e.message); }
+  }
+  const next = (input.value && !input.value.endsWith(' ') ? input.value + ' ' : input.value) + name + ' ';
+  if (next.length > 280) return alert('No room left in this message.');
+  input.value = next;
+  input.dispatchEvent(new Event('input'));
+}
+function showEmotes(list, status) {
+  $('emoteStatus').textContent = status;
+  $('emoteGrid').replaceChildren(...list.map(([name, id]) => { const b = btn('', () => pick(name, id)); b.append(emoteImg(name, id)); b.title = b.ariaLabel = name; return b; }));
+}
+async function searchEmotes() {
+  const query = $('emoteSearch').value.trim();
+  if (!query) return showEmotes([...emotes].slice(0, 200), emotes.size ? 'Tap an emote to add it.' : 'No emotes loaded yet. Try searching.');
+  try {
+    const link = query.match(/7tv\.app\/emotes\/([0-9A-Za-z]{24,32})/);
+    const found = link ? [await seven('emotes/' + link[1])] : (await seven('gql', { query: 'query($q: String!) { emotes(query: $q, limit: 36) { items { id name } } }', variables: { q: query } })).data.emotes.items;
+    if (query === $('emoteSearch').value.trim()) showEmotes(found.map(e => [e.name, e.id]), found.length ? 'Tap an emote to add it.' : 'No matches.');
+  } catch { showEmotes([], "Couldn't reach 7TV. Try again, or paste an emote link."); }
+}
+function openPicker(input) { target = input; $('picker').hidden = false; searchEmotes(); }
+$('emoteBtn').onclick = () => openPicker($('text'));
+$('closePicker').onclick = () => $('picker').hidden = true;
+$('emoteSearch').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(searchEmotes, 350); };
+seven('emote-sets/global').then(set => {
+  set.emotes.forEach(e => { globals.set(e.name, e.id); emotes.set(e.name, e.id); });
+  if (posts.length) render();
+}).catch(() => {});
 $('pollBtn').onclick = () => $('pollBox').hidden = !$('pollBox').hidden;
 $('photo').onchange = async () => {
   const file = $('photo').files[0];

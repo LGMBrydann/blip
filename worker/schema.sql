@@ -5,3 +5,4 @@ CREATE TABLE IF NOT EXISTS replies(id TEXT PRIMARY KEY,post_id TEXT NOT NULL,use
 CREATE TABLE IF NOT EXISTS reactions(post_id TEXT,user_id TEXT,emoji TEXT,PRIMARY KEY(post_id,user_id));
 CREATE TABLE IF NOT EXISTS votes(post_id TEXT,user_id TEXT,choice INTEGER,PRIMARY KEY(post_id,user_id));
 CREATE TABLE IF NOT EXISTS saves(post_id TEXT,user_id TEXT,PRIMARY KEY(post_id,user_id));
+CREATE TABLE IF NOT EXISTS emotes(name TEXT PRIMARY KEY,id TEXT NOT NULL);
