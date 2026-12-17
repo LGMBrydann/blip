@@ -1,5 +1,11 @@
 # Blip
 
-A tiny social feed: post, like and reply. One HTML file, no build step.
+A tiny social app that runs from static files.
 
-Posts are saved only in your own browser.
+- Posts with photos, polls, #tags and links
+- Reactions, replies, reposts, saves, pins, edits
+- Search, trending tags, Latest/Top/Mine/Saved
+- Profile, light/dark theme, backup and restore
+- Installable, works offline once loaded
+
+Everything is stored in your own browser. There is no shared feed yet.
