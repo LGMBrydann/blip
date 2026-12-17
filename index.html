@@ -97,9 +97,26 @@ article>.row button{padding:5px 8px;font-size:15px}
 #bar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-content:space-around;align-items:center;max-width:600px;margin:auto;padding:8px 0 calc(8px + env(safe-area-inset-bottom));background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line)}
 #bar button{font-size:22px;padding:8px 16px}
 .orb{opacity:.22}
-#player{position:fixed;z-index:7;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:584px;margin:auto;transition:opacity .3s,transform .3s,visibility .3s}
-#player:not(.open){opacity:0;visibility:hidden;transform:translateY(30px);pointer-events:none}
-#player iframe{display:block;width:100%;height:352px;border:0;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+#player{position:fixed;z-index:7;top:58px;right:8px;width:min(300px,calc(100% - 16px));transition:opacity .3s,transform .3s,visibility .3s}
+#player:not(.open){opacity:0;visibility:hidden;transform:translateY(-20px);pointer-events:none}
+#player iframe{display:block;width:100%;height:152px;border:0;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+
+/* Desktop: side taskbar, player in the corner */
+#brand,#sideTheme{display:none}
+html.desktop body{padding-left:84px}
+html.desktop body:has(#player.open){padding-right:316px}
+html.desktop main{padding-bottom:20px}
+html.desktop body:has(#app:not([hidden])) main>.row.spread{display:none}
+html.desktop #player{top:12px;right:12px}
+html.desktop #bar{right:auto;top:0;width:84px;margin:0;flex-direction:column;justify-content:flex-start;gap:10px;padding:14px 0;border:0;border-right:1px solid var(--line)}
+html.desktop #bar button::before{border-radius:50%}
+html.desktop #brand{display:flex;flex-direction:column;align-items:center;margin-bottom:10px;color:var(--accent);font-size:18px}
+html.desktop #brand img{width:42px;margin:0;animation:pop .6s}
+html.desktop #sideTheme{display:block}
+html.desktop #bar button{overflow:visible;width:54px;height:54px;padding:0;flex:none}
+html.desktop #bar button::after{content:attr(aria-label);left:calc(100% + 14px);top:50%;bottom:auto;width:auto;transform:translate(-8px,-50%);white-space:nowrap;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:14px;opacity:0;transition:opacity .2s,transform .2s}
+html.desktop #bar button:hover::after,html.desktop #bar button:focus-visible::after{left:calc(100% + 14px);opacity:1;transform:translate(0,-50%)}
+.btn{display:inline-block}
 </style>
 </head>
 <body>
@@ -143,8 +160,9 @@ article>.row button{padding:5px 8px;font-size:15px}
   <div class="row" id="trends"></div>
   <div id="feed"></div>
   <nav id="bar">
+    <div id="brand"><img src="icon.svg" alt=""><strong>Blip</strong></div>
     <button id="homeBtn" aria-label="Home">🏠</button><button id="searchBtn" aria-label="Search">🔍</button>
-    <button id="composeBtn" class="primary" aria-label="Write a post">✚</button><button id="musicBtn" aria-label="Music" aria-expanded="false">🎵</button><button id="profileBtn" aria-label="Profile">👤</button>
+    <button id="composeBtn" class="primary" aria-label="Write a post">✚</button><button id="musicBtn" aria-label="Music" aria-expanded="false">🎵</button><button id="sideTheme" aria-label="Theme">🌓</button><button id="profileBtn" aria-label="Profile">👤</button>
   </nav>
   </div>
 </main>
@@ -173,6 +191,7 @@ async function refresh() {
   lastFeed = snapshot;
   if (same) return;
   me = data.me; posts = data.posts;
+  if ($('app').hidden && desktop.matches) showPlayer(true);
   $('auth').hidden = true; $('app').hidden = false;
   $('who').textContent = me.name + (me.admin ? ' (admin)' : '');
   if ($('profile').hidden) { $('emoji').value = me.emoji; $('bio').value = me.bio; }
@@ -287,11 +306,18 @@ const smooth = () => scrollTo({ top: 0, behavior: 'smooth' });
 $('profileBtn').onclick = () => { $('profile').hidden = !$('profile').hidden; smooth(); };
 $('homeBtn').onclick = () => { tab = 'Latest'; $('search').value = ''; $('profile').hidden = true; render(); smooth(); };
 $('searchBtn').onclick = () => { $('search').focus(); $('search').scrollIntoView({ block: 'center' }); };
-// Built on first open and only hidden afterwards, so music keeps playing while you scroll.
-$('musicBtn').onclick = () => {
-  if (!$('player').firstChild) $('player').append(el('iframe', { src: 'https://open.spotify.com/embed/playlist/7250D7JDqeuCzzbxTRfuoL', title: 'Spotify playlist', allow: 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture' }));
-  $('musicBtn').setAttribute('aria-expanded', $('player').classList.toggle('open'));
-};
+// Desktop means a mouse-style pointer and a window wide enough for the taskbar.
+const desktop = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 800px)');
+const setDevice = () => document.documentElement.classList.toggle('desktop', desktop.matches);
+desktop.addEventListener('change', setDevice);
+setDevice();
+// Built once and only hidden afterwards, so music keeps playing while it is out of sight.
+function showPlayer(open) {
+  if (open && !$('player').firstChild) $('player').append(el('iframe', { src: 'https://open.spotify.com/embed/playlist/7250D7JDqeuCzzbxTRfuoL', title: 'Spotify playlist', allow: 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture' }));
+  $('player').classList.toggle('open', open);
+  $('musicBtn').setAttribute('aria-expanded', open);
+}
+$('musicBtn').onclick = () => showPlayer(!$('player').classList.contains('open'));
 $('composeBtn').onclick = () => { $('text').focus(); $('text').scrollIntoView({ block: 'center' }); };
 $('saveProfile').onclick = async () => { if (await act('profile', { emoji: $('emoji').value, bio: $('bio').value })) $('profile').hidden = true; };
 $('logout').onclick = async () => { try { await call('logout', {}); } catch {} signedOut(); };
@@ -307,7 +333,7 @@ $('auth').onsubmit = async e => {
 };
 const theme = load('blip.theme', '');
 if (theme) document.documentElement.dataset.theme = theme;
-$('themeBtn').onclick = () => {
+$('themeBtn').onclick = $('sideTheme').onclick = () => {
   const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   save('blip.theme', document.documentElement.dataset.theme = dark ? 'light' : 'dark');
 };
