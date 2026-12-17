@@ -75,6 +75,28 @@ h1{background:linear-gradient(90deg,#6a45e8,#e0457b,#3f8cff,#6a45e8);background-
 @keyframes pop{0%{transform:scale(.5)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
 @keyframes float{to{opacity:0;transform:translate(var(--dx),-110px) rotate(var(--r)) scale(1.5)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Timeline layout */
+main{max-width:600px;padding:0 0 90px}
+main>.row.spread{margin:0;padding:10px 16px}
+h1{font-size:26px}
+#tabs{display:flex;position:sticky;top:0;z-index:5;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+#tabs button{flex:1;border-radius:0;padding:14px 4px}
+#tabs button.on{color:var(--text);box-shadow:inset 0 -4px 0 var(--accent)}
+.card{border-radius:0;border-width:0 0 1px;border-color:var(--line);margin:0;box-shadow:none;padding:14px 16px}
+.card:hover{transform:none!important;box-shadow:none!important}
+#search{width:calc(100% - 32px);margin:10px 16px 0;border-radius:999px;padding-left:16px}
+#trends{padding:0 12px 8px;margin:4px 0 0;border-bottom:1px solid var(--line)}
+#composer textarea{border:0;background:none;box-shadow:none;font-size:19px}
+article{position:relative;padding-left:66px!important}
+article>.head{gap:6px}
+article>.head .avatar{position:absolute;left:16px;top:14px;width:40px;height:40px}
+article>p{margin-top:2px}
+article>.row{justify-content:space-between;gap:0}
+article>.row button{padding:5px 8px;font-size:15px}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-content:space-around;align-items:center;max-width:600px;margin:auto;padding:8px 0 calc(8px + env(safe-area-inset-bottom));background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line)}
+#bar button{font-size:22px;padding:8px 16px}
+.orb{opacity:.22}
 </style>
 </head>
 <body>
@@ -82,7 +104,7 @@ h1{background:linear-gradient(90deg,#6a45e8,#e0457b,#3f8cff,#6a45e8);background-
 <div class="orb" style="background:#ff6fa8;top:40%;right:-120px;animation-delay:-5s"></div>
 <div class="orb" style="background:#4fb4ff;bottom:-80px;left:10%;animation-delay:-9s"></div>
 <main>
-  <div class="row spread"><h1>Blip</h1><div><button id="themeBtn">🌓 Theme</button><button id="profileBtn">👤 Profile</button></div></div>
+  <div class="row spread"><h1>Blip</h1><div><button id="themeBtn">🌓 Theme</button></div></div>
 
   <form class="card" id="auth" hidden>
     <strong>Sign in to Blip</strong>
@@ -92,6 +114,7 @@ h1{background:linear-gradient(90deg,#6a45e8,#e0457b,#3f8cff,#6a45e8);background-
     <div class="row"><button class="primary" value="login">Sign in</button><button value="signup">Create account</button></div>
   </form>
   <div id="app" hidden>
+  <nav id="tabs"></nav>
   <section class="card" id="profile" hidden>
     <strong id="who"></strong>
     <input id="emoji" maxlength="8" placeholder="Avatar emoji (optional)" aria-label="Avatar emoji">
@@ -114,9 +137,12 @@ h1{background:linear-gradient(90deg,#6a45e8,#e0457b,#3f8cff,#6a45e8);background-
   </form>
 
   <input id="search" type="search" placeholder="Search posts, people or #tags" aria-label="Search">
-  <nav class="row" id="tabs"></nav>
   <div class="row" id="trends"></div>
   <div id="feed"></div>
+  <nav id="bar">
+    <button id="homeBtn" aria-label="Home">🏠</button><button id="searchBtn" aria-label="Search">🔍</button>
+    <button id="composeBtn" class="primary" aria-label="Write a post">✚</button><button id="profileBtn" aria-label="Profile">👤</button>
+  </nav>
   </div>
 </main>
 <script>
@@ -128,7 +154,7 @@ let token = load('blip.token', ''), me = {}, posts = [];
 let tab = 'Latest', openId = null, image = '', popped = '', lastFeed = '';
 const shown = new Set();
 
-function signedOut() { token = ''; save('blip.token', ''); posts = []; $('app').hidden = true; $('profileBtn').hidden = true; $('auth').hidden = false; }
+function signedOut() { token = ''; save('blip.token', ''); posts = []; $('app').hidden = true; $('auth').hidden = false; }
 async function call(path, body) {
   const res = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
@@ -143,7 +169,7 @@ async function refresh() {
   lastFeed = snapshot;
   if (same) return;
   me = data.me; posts = data.posts;
-  $('auth').hidden = true; $('app').hidden = false; $('profileBtn').hidden = false;
+  $('auth').hidden = true; $('app').hidden = false;
   $('who').textContent = me.name + (me.admin ? ' (admin)' : '');
   if ($('profile').hidden) { $('emoji').value = me.emoji; $('bio').value = me.bio; }
   render();
@@ -212,16 +238,18 @@ function card(post) {
   if (post.poll) node.append(pollView(post));
   node.append(el('div', { className: 'row' }, ...EMOJI.map(e => btn(post.counts[e] ? `${e} ${post.counts[e]}` : e, () => { if (post.reaction !== e) { popped = post.id + e; burst(e); } act('react/' + post.id, { emoji: post.reaction === e ? '' : e }); }, (post.reaction === e ? 'on' : '') + (popped === post.id + e ? ' pop' : '')))));
   const actions = el('div', { className: 'row' },
-    btn(`💬 Reply (${post.replies.length})`, () => { openId = openId === post.id ? null : post.id; render(); }),
-    btn('🔁 Repost', () => act('post', { quote: post.id })),
-    btn(post.saved ? '🔖 Saved' : '🔖 Save', () => act('save/' + post.id, { on: !post.saved }), post.saved ? 'on' : ''),
-    btn('↗ Share', async () => {
+    btn(`💬 ${post.replies.length || ''}`, () => { openId = openId === post.id ? null : post.id; render(); }),
+    btn('🔁', () => act('post', { quote: post.id })),
+    btn(post.saved ? '🔖 ✓' : '🔖', () => act('save/' + post.id, { on: !post.saved }), post.saved ? 'on' : ''),
+    btn('↗', async () => {
       const text = `${post.name}: ${post.text}`;
       try { navigator.share ? await navigator.share({ text }) : (await navigator.clipboard.writeText(text), alert('Copied!')); } catch {}
     }));
-  if (me.admin) actions.append(btn('📌 Pin', () => act('pin/' + post.id)));
-  if (post.mine) actions.append(btn('✏️ Edit', () => { const t = prompt('Edit your post', post.text); if (t?.trim()) act('edit/' + post.id, { text: t }); }));
-  if (post.canDelete) actions.append(btn('🗑 Delete', () => { if (confirm('Delete this post?')) fadeAct(node, 'delete/' + post.id); }));
+  ['Reply', 'Repost', 'Save', 'Share'].forEach((label, i) => actions.children[i].ariaLabel = label);
+  if (me.admin) actions.append(btn('📌', () => act('pin/' + post.id)));
+  if (post.mine) actions.append(btn('✏️', () => { const t = prompt('Edit your post', post.text); if (t?.trim()) act('edit/' + post.id, { text: t }); }));
+  if (post.canDelete) actions.append(btn('🗑', () => { if (confirm('Delete this post?')) fadeAct(node, 'delete/' + post.id); }));
+  for (const b of actions.children) b.ariaLabel ||= { '📌': 'Pin', '✏️': 'Edit', '🗑': 'Delete' }[b.textContent];
   node.append(actions, ...post.replies.map(r => el('div', { className: 'reply' }, head(r), rich(r.text), ...r.canDelete ? [btn('Delete reply', e => { if (confirm('Delete this reply?')) fadeAct(e.target.closest('.reply'), 'delreply/' + r.id); })] : [])));
   if (openId === post.id) {
     const input = el('input', { id: 'replyInput', maxLength: 280, placeholder: 'Write a reply', ariaLabel: 'Reply' });
@@ -251,7 +279,11 @@ function render() {
   $('stats').textContent = `${mine.length} posts · ${mine.reduce((n, p) => n + p.replies.length, 0)} replies on them`;
 }
 
-$('profileBtn').onclick = () => $('profile').hidden = !$('profile').hidden;
+const smooth = () => scrollTo({ top: 0, behavior: 'smooth' });
+$('profileBtn').onclick = () => { $('profile').hidden = !$('profile').hidden; smooth(); };
+$('homeBtn').onclick = () => { tab = 'Latest'; $('search').value = ''; $('profile').hidden = true; render(); smooth(); };
+$('searchBtn').onclick = () => { $('search').focus(); $('search').scrollIntoView({ block: 'center' }); };
+$('composeBtn').onclick = () => { $('text').focus(); $('text').scrollIntoView({ block: 'center' }); };
 $('saveProfile').onclick = async () => { if (await act('profile', { emoji: $('emoji').value, bio: $('bio').value })) $('profile').hidden = true; };
 $('logout').onclick = async () => { try { await call('logout', {}); } catch {} signedOut(); };
 $('auth').onsubmit = async e => {
