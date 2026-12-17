@@ -135,11 +135,12 @@ img.emote{display:inline-block;height:32px;width:auto;margin:0;border-radius:0;v
   <div class="row spread"><div class="logo"><img src="icon.svg" alt=""><h1>Yapnook</h1></div><div><button id="themeBtn">🌓 Theme</button></div></div>
 
   <form class="card" id="auth" hidden>
-    <strong>Sign in to Yapnook</strong>
+    <strong id="authTitle">Create your Yapnook account</strong>
     <input id="authName" maxlength="20" placeholder="Name" autocomplete="username" aria-label="Name">
-    <input id="authPass" type="password" maxlength="100" placeholder="Password (8+ characters)" autocomplete="current-password" aria-label="Password">
+    <input id="authPass" type="password" maxlength="100" placeholder="Password (8+ characters)" autocomplete="new-password" aria-label="Password">
     <input id="authCode" placeholder="Invite code (new accounts only)" aria-label="Invite code">
-    <div class="row"><button class="primary" value="login">Sign in</button><button value="signup">Create account</button></div>
+    <p class="muted" id="authError" role="alert"></p>
+    <div class="row"><button class="primary" id="authGo">Create account</button><button type="button" id="authSwitch">I already have an account</button></div>
   </form>
   <div id="app" hidden>
   <nav id="tabs"></nav>
@@ -339,15 +340,26 @@ $('musicBtn').onclick = () => showPlayer(!$('player').classList.contains('open')
 $('composeBtn').onclick = () => { $('text').focus(); $('text').scrollIntoView({ block: 'center' }); };
 $('saveProfile').onclick = async () => { if (await act('profile', { emoji: $('emoji').value, bio: $('bio').value })) $('profile').hidden = true; };
 $('logout').onclick = async () => { try { await call('logout', {}); } catch {} signedOut(); };
+let signing = false;
+$('authSwitch').onclick = () => {
+  signing = !signing;
+  $('authTitle').textContent = signing ? 'Sign in to Yapnook' : 'Create your Yapnook account';
+  $('authGo').textContent = signing ? 'Sign in' : 'Create account';
+  $('authSwitch').textContent = signing ? 'Create a new account' : 'I already have an account';
+  $('authCode').hidden = signing;
+  $('authPass').autocomplete = signing ? 'current-password' : 'new-password';
+  $('authError').textContent = '';
+};
 $('auth').onsubmit = async e => {
   e.preventDefault();
   try {
     token = '';
-    const data = await call(e.submitter?.value || 'login', { name: $('authName').value, pass: $('authPass').value, code: $('authCode').value.trim() });
+    $('authError').textContent = '';
+    const data = await call(signing ? 'login' : 'signup', { name: $('authName').value, pass: $('authPass').value, code: $('authCode').value.trim() });
     save('yapnook.token', token = data.token);
     $('authPass').value = '';
     await refresh();
-  } catch (err) { alert(err.message); }
+  } catch (err) { $('authError').textContent = err.message; }
 };
 const theme = load('yapnook.theme', '');
 if (theme) document.documentElement.dataset.theme = theme;
