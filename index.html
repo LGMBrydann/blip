@@ -97,6 +97,9 @@ article>.row button{padding:5px 8px;font-size:15px}
 #bar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-content:space-around;align-items:center;max-width:600px;margin:auto;padding:8px 0 calc(8px + env(safe-area-inset-bottom));background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line)}
 #bar button{font-size:22px;padding:8px 16px}
 .orb{opacity:.22}
+#player{position:fixed;z-index:7;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:584px;margin:auto;transition:opacity .3s,transform .3s,visibility .3s}
+#player:not(.open){opacity:0;visibility:hidden;transform:translateY(30px);pointer-events:none}
+#player iframe{display:block;width:100%;height:352px;border:0;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 </style>
 </head>
 <body>
@@ -141,10 +144,11 @@ article>.row button{padding:5px 8px;font-size:15px}
   <div id="feed"></div>
   <nav id="bar">
     <button id="homeBtn" aria-label="Home">🏠</button><button id="searchBtn" aria-label="Search">🔍</button>
-    <button id="composeBtn" class="primary" aria-label="Write a post">✚</button><button id="profileBtn" aria-label="Profile">👤</button>
+    <button id="composeBtn" class="primary" aria-label="Write a post">✚</button><button id="musicBtn" aria-label="Music" aria-expanded="false">🎵</button><button id="profileBtn" aria-label="Profile">👤</button>
   </nav>
   </div>
 </main>
+<div id="player"></div>
 <script>
 const $ = id => document.getElementById(id);
 const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
@@ -154,7 +158,7 @@ let token = load('blip.token', ''), me = {}, posts = [];
 let tab = 'Latest', openId = null, image = '', popped = '', lastFeed = '';
 const shown = new Set();
 
-function signedOut() { token = ''; save('blip.token', ''); posts = []; $('app').hidden = true; $('auth').hidden = false; }
+function signedOut() { token = ''; save('blip.token', ''); posts = []; $('app').hidden = true; $('player').replaceChildren(); $('player').classList.remove('open'); $('auth').hidden = false; }
 async function call(path, body) {
   const res = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
@@ -283,6 +287,11 @@ const smooth = () => scrollTo({ top: 0, behavior: 'smooth' });
 $('profileBtn').onclick = () => { $('profile').hidden = !$('profile').hidden; smooth(); };
 $('homeBtn').onclick = () => { tab = 'Latest'; $('search').value = ''; $('profile').hidden = true; render(); smooth(); };
 $('searchBtn').onclick = () => { $('search').focus(); $('search').scrollIntoView({ block: 'center' }); };
+// Built on first open and only hidden afterwards, so music keeps playing while you scroll.
+$('musicBtn').onclick = () => {
+  if (!$('player').firstChild) $('player').append(el('iframe', { src: 'https://open.spotify.com/embed/playlist/7250D7JDqeuCzzbxTRfuoL', title: 'Spotify playlist', allow: 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture' }));
+  $('musicBtn').setAttribute('aria-expanded', $('player').classList.toggle('open'));
+};
 $('composeBtn').onclick = () => { $('text').focus(); $('text').scrollIntoView({ block: 'center' }); };
 $('saveProfile').onclick = async () => { if (await act('profile', { emoji: $('emoji').value, bio: $('bio').value })) $('profile').hidden = true; };
 $('logout').onclick = async () => { try { await call('logout', {}); } catch {} signedOut(); };
