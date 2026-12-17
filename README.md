@@ -1,11 +1,9 @@
 # Blip
 
-A tiny social app that runs from static files.
+A small invite-only social app: https://blip.yeeter.workers.dev
 
-- Posts with photos, polls, #tags and links
-- Reactions, replies, reposts, saves, pins, edits
-- Search, trending tags, Latest/Top/Mine/Saved
-- Profile, light/dark theme, backup and restore
-- Installable, works offline once loaded
+- Shared feed with accounts, photos, polls, #tags, reactions, replies, reposts, saves
+- Search, trending tags, profiles, light/dark theme
+- The first account is the admin (can pin and delete anything)
 
-Everything is stored in your own browser. There is no shared feed yet.
+`worker/worker.js` is the Cloudflare Worker (API, D1 database). It serves the page files from `main`, so page changes go live on push. Changes to the Worker itself need a redeploy. `INVITE_CODE` is a Worker secret.

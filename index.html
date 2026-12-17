@@ -38,13 +38,20 @@ img{max-width:100%;border-radius:12px;margin-top:10px;display:block}
 <main>
   <div class="row spread"><h1>Blip</h1><div><button id="themeBtn">🌓 Theme</button><button id="profileBtn">👤 Profile</button></div></div>
 
+  <form class="card" id="auth" hidden>
+    <strong>Sign in to Blip</strong>
+    <input id="authName" maxlength="20" placeholder="Name" autocomplete="username" aria-label="Name">
+    <input id="authPass" type="password" maxlength="100" placeholder="Password (8+ characters)" autocomplete="current-password" aria-label="Password">
+    <input id="authCode" placeholder="Invite code (new accounts only)" aria-label="Invite code">
+    <div class="row"><button class="primary" value="login">Sign in</button><button value="signup">Create account</button></div>
+  </form>
+  <div id="app" hidden>
   <section class="card" id="profile" hidden>
-    <strong>Your profile</strong>
-    <input id="name" maxlength="20" placeholder="Your name" aria-label="Your name">
+    <strong id="who"></strong>
     <input id="emoji" maxlength="8" placeholder="Avatar emoji (optional)" aria-label="Avatar emoji">
     <input id="bio" maxlength="100" placeholder="Short bio" aria-label="Bio">
     <p class="muted" id="stats"></p>
-    <div class="row"><button id="exportBtn">⬇ Back up</button><label class="btn">⬆ Restore<input type="file" id="importFile" accept=".json" hidden></label><button id="wipeBtn">🗑 Erase all</button></div>
+    <div class="row"><button class="primary" id="saveProfile">Save</button><button id="logout">Sign out</button></div>
   </section>
 
   <form class="card" id="composer">
@@ -64,28 +71,36 @@ img{max-width:100%;border-radius:12px;margin-top:10px;display:block}
   <nav class="row" id="tabs"></nav>
   <div class="row" id="trends"></div>
   <div id="feed"></div>
-  <p class="muted">Everything is saved only in this browser. Other people can't see it yet.</p>
+  </div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const EMOJI = ['❤️', '😂', '🔥', '😮', '😢'];
-const str = v => typeof v === 'string' ? v : '';
-
-function clean(p) {
-  const image = str(p.image).startsWith('data:image/') ? p.image : '';
-  const poll = p.poll && Array.isArray(p.poll.options) ? { options: p.poll.options.map(o => ({ text: str(o.text), votes: Number(o.votes) || 0 })), voted: Number.isInteger(p.poll.voted) ? p.poll.voted : null } : null;
-  return {
-    id: Number(p.id) || Date.now() + Math.random(), name: str(p.name) || 'Anonymous', emoji: str(p.emoji), text: str(p.text), time: Number(p.time) || Date.now(),
-    image, poll, reaction: p.liked ? '❤️' : EMOJI.includes(p.reaction) ? p.reaction : '', saved: !!p.saved, pinned: !!p.pinned, mine: p.mine ?? p.name !== 'Blip', edited: !!p.edited,
-    quote: p.quote ? { name: str(p.quote.name), text: str(p.quote.text) } : null,
-    replies: Array.isArray(p.replies) ? p.replies.map(r => ({ name: str(r.name) || 'Anonymous', emoji: str(r.emoji), text: str(r.text), time: Number(r.time) || Date.now() })) : []
-  };
-}
-let posts = load('blip.posts', [{ id: 1, name: 'Blip', text: 'Welcome to Blip! Try a #poll, add a photo, or react to this post.', mine: false }]).map(clean);
-let me = load('blip.me', { name: load('blip.name', ''), emoji: '', bio: '' });
+let token = load('blip.token', ''), me = {}, posts = [];
 let tab = 'Latest', openId = null, image = '';
+
+function signedOut() { token = ''; save('blip.token', ''); posts = []; $('app').hidden = true; $('profileBtn').hidden = true; $('auth').hidden = false; }
+async function call(path, body) {
+  const res = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && token) signedOut();
+  if (!res.ok) throw new Error(data.error || 'Server error ' + res.status);
+  return data;
+}
+async function refresh() {
+  if (!token) return signedOut();
+  const data = await call('feed');
+  me = data.me; posts = data.posts;
+  $('auth').hidden = true; $('app').hidden = false; $('profileBtn').hidden = false;
+  $('who').textContent = me.name + (me.admin ? ' (admin)' : '');
+  if ($('profile').hidden) { $('emoji').value = me.emoji; $('bio').value = me.bio; }
+  render();
+}
+async function act(path, body = {}) {
+  try { await call(path, body); await refresh(); return true; } catch (e) { alert(e.message); return false; }
+}
 
 function el(tag, props = {}, ...kids) {
   const node = Object.assign(document.createElement(tag), props);
@@ -108,15 +123,9 @@ function rich(text) {
     part.startsWith('#') && part.length > 1 ? btn(part, () => search(part), 'tag') :
     /^https?:\/\//.test(part) ? el('a', { href: part, target: '_blank', rel: 'noopener', className: 'tag' }, part) : part));
 }
-function persist() { if (!save('blip.posts', posts)) alert("Storage is full, so this change won't survive a reload. Delete some photo posts."); }
-function update() { persist(); render(); }
-
 function pollView(post) {
   const { options, voted } = post.poll, total = options.reduce((n, o) => n + o.votes, 0);
-  return el('div', {}, ...options.map((o, i) => btn(voted === null ? o.text : `${o.text} · ${Math.round(o.votes / total * 100)}%${voted === i ? ' ✓' : ''}`, () => {
-    if (post.poll.voted !== null) return;
-    o.votes++; post.poll.voted = i; update();
-  }, 'poll')), el('span', { className: 'muted' }, `${total} vote${total === 1 ? '' : 's'}`));
+  return el('div', {}, ...options.map((o, i) => btn(voted === null ? o.text : `${o.text} · ${total ? Math.round(o.votes / total * 100) : 0}%${voted === i ? ' ✓' : ''}`, () => { if (voted === null) act('vote/' + post.id, { choice: i }); }, 'poll')), el('span', { className: 'muted' }, `${total} vote${total === 1 ? '' : 's'}`));
 }
 function card(post) {
   const node = el('article', { className: 'card' });
@@ -125,28 +134,25 @@ function card(post) {
   if (post.quote) node.append(el('div', { className: 'quote' }, el('strong', {}, '🔁 ' + post.quote.name), rich(post.quote.text)));
   if (post.image) node.append(el('img', { src: post.image, alt: 'Photo from ' + post.name }));
   if (post.poll) node.append(pollView(post));
-  node.append(el('div', { className: 'row' }, ...EMOJI.map(e => btn(post.reaction === e ? `${e} 1` : e, () => { post.reaction = post.reaction === e ? '' : e; update(); }, post.reaction === e ? 'on' : ''))));
+  node.append(el('div', { className: 'row' }, ...EMOJI.map(e => btn(post.counts[e] ? `${e} ${post.counts[e]}` : e, () => act('react/' + post.id, { emoji: post.reaction === e ? '' : e }), post.reaction === e ? 'on' : ''))));
   const actions = el('div', { className: 'row' },
     btn(`💬 Reply (${post.replies.length})`, () => { openId = openId === post.id ? null : post.id; render(); }),
-    btn('🔁 Repost', () => { posts.unshift(clean({ id: Date.now(), ...me, quote: { name: post.name, text: post.text || '(photo or poll)' }, mine: true })); update(); }),
-    btn(post.saved ? '🔖 Saved' : '🔖 Save', () => { post.saved = !post.saved; update(); }, post.saved ? 'on' : ''),
+    btn('🔁 Repost', () => act('post', { quote: post.id })),
+    btn(post.saved ? '🔖 Saved' : '🔖 Save', () => act('save/' + post.id, { on: !post.saved }), post.saved ? 'on' : ''),
     btn('↗ Share', async () => {
       const text = `${post.name}: ${post.text}`;
       try { navigator.share ? await navigator.share({ text }) : (await navigator.clipboard.writeText(text), alert('Copied!')); } catch {}
     }));
-  if (post.mine) actions.append(
-    btn('📌 Pin', () => { post.pinned = !post.pinned; update(); }),
-    btn('✏️ Edit', () => { const t = prompt('Edit your post', post.text); if (t?.trim()) { post.text = t.trim().slice(0, 280); post.edited = true; update(); } }));
-  actions.append(btn('🗑 Delete', () => { if (confirm('Delete this post?')) { posts = posts.filter(p => p !== post); update(); } }));
-  node.append(actions, ...post.replies.map((r, i) => el('div', { className: 'reply' }, head(r), rich(r.text), btn('Delete reply', () => { if (confirm('Delete this reply?')) { post.replies.splice(i, 1); update(); } }))));
+  if (me.admin) actions.append(btn('📌 Pin', () => act('pin/' + post.id)));
+  if (post.mine) actions.append(btn('✏️ Edit', () => { const t = prompt('Edit your post', post.text); if (t?.trim()) act('edit/' + post.id, { text: t }); }));
+  if (post.canDelete) actions.append(btn('🗑 Delete', () => { if (confirm('Delete this post?')) act('delete/' + post.id); }));
+  node.append(actions, ...post.replies.map(r => el('div', { className: 'reply' }, head(r), rich(r.text), ...r.canDelete ? [btn('Delete reply', () => { if (confirm('Delete this reply?')) act('delreply/' + r.id); })] : [])));
   if (openId === post.id) {
-    const input = el('input', { maxLength: 280, placeholder: 'Write a reply', ariaLabel: 'Reply' });
-    node.append(el('form', { onsubmit: e => {
+    const input = el('input', { id: 'replyInput', maxLength: 280, placeholder: 'Write a reply', ariaLabel: 'Reply' });
+    node.append(el('form', { onsubmit: async e => {
       e.preventDefault();
       const text = input.value.trim();
-      if (!text) return;
-      post.replies.push({ name: me.name || 'Anonymous', emoji: me.emoji, text, time: Date.now() });
-      update();
+      if (text && await act('reply/' + post.id, { text })) { openId = null; render(); }
     } }, input, el('div', { className: 'row' }, el('button', { className: 'primary' }, 'Send'))));
   }
   return node;
@@ -157,7 +163,7 @@ function render() {
   const counts = {};
   posts.forEach(p => new Set(tagsIn(p.text.toLowerCase())).forEach(t => counts[t] = (counts[t] || 0) + 1));
   $('trends').replaceChildren(...Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t, n]) => btn(`${t} ${n}`, () => search(t))));
-  const score = p => (p.reaction ? 1 : 0) + p.replies.length + (p.poll?.voted != null ? 1 : 0);
+  const score = p => Object.values(p.counts).reduce((a, b) => a + b, 0) + p.replies.length;
   const list = posts.filter(p => (tab !== 'Mine' || p.mine) && (tab !== 'Saved' || p.saved))
     .filter(p => !q || [p.name, p.text, p.quote?.text, ...p.replies.map(r => r.name + ' ' + r.text)].join(' ').toLowerCase().includes(q))
     .sort((a, b) => (tab === 'Top' ? score(b) - score(a) : b.pinned - a.pinned) || b.time - a.time);
@@ -166,11 +172,19 @@ function render() {
   $('stats').textContent = `${mine.length} posts · ${mine.reduce((n, p) => n + p.replies.length, 0)} replies on them`;
 }
 
-for (const key of ['name', 'emoji', 'bio']) {
-  $(key).value = me[key] || '';
-  $(key).oninput = () => { me[key] = $(key).value.trim(); save('blip.me', me); };
-}
 $('profileBtn').onclick = () => $('profile').hidden = !$('profile').hidden;
+$('saveProfile').onclick = async () => { if (await act('profile', { emoji: $('emoji').value, bio: $('bio').value })) $('profile').hidden = true; };
+$('logout').onclick = async () => { try { await call('logout', {}); } catch {} signedOut(); };
+$('auth').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    token = '';
+    const data = await call(e.submitter?.value || 'login', { name: $('authName').value, pass: $('authPass').value, code: $('authCode').value.trim() });
+    save('blip.token', token = data.token);
+    $('authPass').value = '';
+    await refresh();
+  } catch (err) { alert(err.message); }
+};
 const theme = load('blip.theme', '');
 if (theme) document.documentElement.dataset.theme = theme;
 $('themeBtn').onclick = () => {
@@ -189,42 +203,24 @@ $('photo').onchange = async () => {
     const bmp = await createImageBitmap(file), k = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
     const c = el('canvas', { width: bmp.width * k, height: bmp.height * k });
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    image = $('preview').src = c.toDataURL('image/jpeg', .75);
+    image = $('preview').src = c.toDataURL('image/jpeg', .7);
     $('preview').hidden = false;
   } catch { alert("Couldn't open that photo."); }
 };
-$('composer').onsubmit = e => {
+$('composer').onsubmit = async e => {
   e.preventDefault();
   const text = $('text').value.trim();
-  const options = $('pollBox').hidden ? [] : [...document.querySelectorAll('.opt')].map(i => i.value.trim()).filter(Boolean);
-  if (!$('pollBox').hidden && options.length < 2) return alert('A poll needs at least two choices.');
-  if (!text && !image && !options.length) return;
-  posts.unshift(clean({ id: Date.now(), ...me, text, image, mine: true, poll: options.length ? { options: options.map(o => ({ text: o, votes: 0 })) } : null }));
-  $('composer').reset(); image = ''; $('preview').hidden = $('pollBox').hidden = true; $('text').oninput();
+  const poll = $('pollBox').hidden ? [] : [...document.querySelectorAll('.opt')].map(i => i.value.trim()).filter(Boolean);
+  if (!$('pollBox').hidden && poll.length < 2) return alert('A poll needs at least two choices.');
+  if (!text && !image && !poll.length) return;
   tab = 'Latest'; $('search').value = '';
-  update();
+  if (!await act('post', { text, image, poll })) return;
+  $('composer').reset(); image = ''; $('preview').hidden = $('pollBox').hidden = true; $('text').oninput();
 };
-$('exportBtn').onclick = () => {
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ me, posts })], { type: 'application/json' }));
-  el('a', { href: url, download: 'blip-backup.json' }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
-$('importFile').onchange = async () => {
-  try {
-    const data = JSON.parse(await $('importFile').files[0].text());
-    const restored = data.posts.map(clean);
-    if (!confirm('Replace everything here with this backup?')) return;
-    posts = restored;
-    for (const key of ['name', 'emoji', 'bio']) { me[key] = str(data.me?.[key]); $(key).value = me[key]; }
-    save('blip.me', me); update();
-  } catch { alert("That isn't a Blip backup."); }
-};
-$('wipeBtn').onclick = () => {
-  if (!confirm('Erase all posts and your profile?')) return;
-  try { ['posts', 'me', 'name', 'draft', 'theme'].forEach(k => localStorage.removeItem('blip.' + k)); } catch {}
-  location.reload();
-};
-render();
+const sync = () => refresh().catch(() => {});
+sync();
+// Pick up other people's posts, but don't redraw while someone is typing a reply.
+setInterval(() => { if (token && !document.hidden && openId === null) sync(); }, 20000);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 </script>
 </body>
