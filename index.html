@@ -7,12 +7,14 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <meta name="theme-color" content="#6a45e8">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap">
 <style>
 :root{--bg:#f4f2fb;--card:#fff;--text:#1d1a2b;--muted:#6d6884;--line:#e2deef;--accent:#6a45e8}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121019;--card:#1c1928;--text:#eeecf7;--muted:#a09bb8;--line:#2e2a40;--accent:#8d6cff}}
 :root[data-theme=dark]{--bg:#121019;--card:#1c1928;--text:#eeecf7;--muted:#a09bb8;--line:#2e2a40;--accent:#8d6cff}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 Fredoka,system-ui,sans-serif}
 main{max-width:520px;margin:auto;padding:16px}
 h1{color:var(--accent);margin:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
@@ -32,9 +34,53 @@ img{max-width:100%;border-radius:12px;margin-top:10px;display:block}
 .tag{color:var(--accent);padding:0;border-radius:0}
 .poll{display:block;width:100%;text-align:left;margin-top:6px;border:1px solid var(--line);color:var(--text)}
 [hidden]{display:none!important}
+
+/* Glass look */
+:root{--glass:rgba(255,255,255,.62);--shine:rgba(255,255,255,.75)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--glass:rgba(34,29,52,.6);--shine:rgba(255,255,255,.16)}}
+:root[data-theme=dark]{--glass:rgba(34,29,52,.6);--shine:rgba(255,255,255,.16)}
+body{min-height:100vh;overflow-x:hidden}
+main{position:relative}
+.card{background:var(--glass);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);border-color:var(--shine);box-shadow:0 8px 28px rgba(40,20,90,.14),inset 0 1px 0 var(--shine);transition:transform .25s,box-shadow .25s}
+@media (hover:hover){.card:hover{transform:translateY(-3px);box-shadow:0 14px 36px rgba(90,60,200,.28),inset 0 1px 0 var(--shine)}}
+input,textarea{font-family:inherit;transition:box-shadow .25s,border-color .25s}
+input:focus,textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 4px rgba(130,100,255,.3)}
+
+/* Aero buttons: glass pane, pointer glow and a passing shine */
+button,.btn{position:relative;overflow:hidden;isolation:isolate;border:1px solid transparent;transition:transform .2s cubic-bezier(.3,1.8,.5,1),box-shadow .25s,border-color .25s,background-color .25s}
+button::before,.btn::before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;transition:opacity .25s;background:radial-gradient(70px circle at var(--x,50%) var(--y,100%),rgba(120,210,255,.75),transparent 70%),linear-gradient(to bottom,var(--shine) 0 48%,transparent 52%,rgba(120,100,255,.22))}
+button::after,.btn::after{content:"";position:absolute;top:0;bottom:0;left:-70%;width:45%;transform:skewX(-20deg);background:linear-gradient(90deg,transparent,var(--shine),transparent);pointer-events:none}
+button:hover,.btn:hover,button:focus-visible{border-color:rgba(130,190,255,.85);box-shadow:0 0 14px rgba(110,180,255,.55),inset 0 0 6px var(--shine);transform:translateY(-2px) scale(1.05)}
+button:hover::before,.btn:hover::before,button:focus-visible::before{opacity:1}
+button:hover::after,.btn:hover::after{left:130%;transition:left .6s}
+button:active,.btn:active{transform:scale(.9)}
+button.primary{background:linear-gradient(135deg,#6a45e8,#3f8cff);box-shadow:0 4px 14px rgba(90,80,240,.45)}
+.poll{border-radius:12px}
+
+/* Motion */
+h1{background:linear-gradient(90deg,#6a45e8,#e0457b,#3f8cff,#6a45e8);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 6s linear infinite;display:inline-block}
+.orb{position:fixed;z-index:-1;width:280px;height:280px;border-radius:50%;filter:blur(60px);opacity:.45;pointer-events:none;animation:drift 14s ease-in-out infinite alternate}
+.enter{animation:enter .55s cubic-bezier(.2,1.5,.4,1) backwards}
+.leave{animation:leave .35s ease forwards;pointer-events:none}
+.pop{animation:pop .5s cubic-bezier(.3,1.8,.5,1)}
+.enter .avatar{animation:pop .6s .2s backwards}
+.avatar{transition:transform .5s}
+.head:hover .avatar{transform:rotate(360deg) scale(1.12)}
+#auth:not([hidden]),#app:not([hidden]),#profile:not([hidden]),#pollBox:not([hidden]),#preview:not([hidden]){animation:enter .5s cubic-bezier(.2,1.5,.4,1)}
+.float{position:fixed;z-index:9;pointer-events:none;font-size:24px;animation:float .9s ease-out forwards}
+@keyframes flow{to{background-position:300% 0}}
+@keyframes drift{to{transform:translate(90px,120px) scale(1.3)}}
+@keyframes enter{from{opacity:0;transform:translateY(26px) scale(.92)}}
+@keyframes leave{to{opacity:0;transform:translateX(60px) scale(.85)}}
+@keyframes pop{0%{transform:scale(.5)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+@keyframes float{to{opacity:0;transform:translate(var(--dx),-110px) rotate(var(--r)) scale(1.5)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div class="orb" style="background:#8d6cff;top:-60px;left:-80px"></div>
+<div class="orb" style="background:#ff6fa8;top:40%;right:-120px;animation-delay:-5s"></div>
+<div class="orb" style="background:#4fb4ff;bottom:-80px;left:10%;animation-delay:-9s"></div>
 <main>
   <div class="row spread"><h1>Blip</h1><div><button id="themeBtn">🌓 Theme</button><button id="profileBtn">👤 Profile</button></div></div>
 
@@ -79,7 +125,8 @@ const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k))
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const EMOJI = ['❤️', '😂', '🔥', '😮', '😢'];
 let token = load('blip.token', ''), me = {}, posts = [];
-let tab = 'Latest', openId = null, image = '';
+let tab = 'Latest', openId = null, image = '', popped = '', lastFeed = '';
+const shown = new Set();
 
 function signedOut() { token = ''; save('blip.token', ''); posts = []; $('app').hidden = true; $('profileBtn').hidden = true; $('auth').hidden = false; }
 async function call(path, body) {
@@ -92,12 +139,40 @@ async function call(path, body) {
 async function refresh() {
   if (!token) return signedOut();
   const data = await call('feed');
+  const snapshot = JSON.stringify(data), same = snapshot === lastFeed && !$('app').hidden;
+  lastFeed = snapshot;
+  if (same) return;
   me = data.me; posts = data.posts;
   $('auth').hidden = true; $('app').hidden = false; $('profileBtn').hidden = false;
   $('who').textContent = me.name + (me.admin ? ' (admin)' : '');
   if ($('profile').hidden) { $('emoji').value = me.emoji; $('bio').value = me.bio; }
   render();
 }
+function burst(emoji) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let i = 0; i < 7; i++) {
+    const n = el('span', { className: 'float' }, emoji);
+    n.style.cssText = `left:${pointer.x - 12}px;top:${pointer.y - 12}px;--dx:${Math.random() * 120 - 60}px;--r:${Math.random() * 60 - 30}deg;animation-delay:${i * 40}ms`;
+    n.onanimationend = () => n.remove();
+    document.body.append(n);
+  }
+}
+async function fadeAct(node, path) {
+  node.classList.remove('enter');
+  node.classList.add('leave');
+  if (!await act(path)) node.classList.remove('leave');
+}
+const pointer = { x: 0, y: 0 };
+function track(e) {
+  pointer.x = e.clientX; pointer.y = e.clientY;
+  const b = e.target.closest?.('button, .btn');
+  if (!b) return;
+  const r = b.getBoundingClientRect();
+  b.style.setProperty('--x', e.clientX - r.left + 'px');
+  b.style.setProperty('--y', e.clientY - r.top + 'px');
+}
+addEventListener('pointermove', track);
+addEventListener('pointerdown', track);
 async function act(path, body = {}) {
   try { await call(path, body); await refresh(); return true; } catch (e) { alert(e.message); return false; }
 }
@@ -128,13 +203,14 @@ function pollView(post) {
   return el('div', {}, ...options.map((o, i) => btn(voted === null ? o.text : `${o.text} · ${total ? Math.round(o.votes / total * 100) : 0}%${voted === i ? ' ✓' : ''}`, () => { if (voted === null) act('vote/' + post.id, { choice: i }); }, 'poll')), el('span', { className: 'muted' }, `${total} vote${total === 1 ? '' : 's'}`));
 }
 function card(post) {
-  const node = el('article', { className: 'card' });
+  const node = el('article', { className: 'card' + (shown.has(post.id) ? '' : ' enter') });
+  node.dataset.id = post.id;
   if (post.pinned) node.append(el('div', { className: 'muted' }, '📌 Pinned'));
   node.append(head(post), rich(post.text));
   if (post.quote) node.append(el('div', { className: 'quote' }, el('strong', {}, '🔁 ' + post.quote.name), rich(post.quote.text)));
   if (post.image) node.append(el('img', { src: post.image, alt: 'Photo from ' + post.name }));
   if (post.poll) node.append(pollView(post));
-  node.append(el('div', { className: 'row' }, ...EMOJI.map(e => btn(post.counts[e] ? `${e} ${post.counts[e]}` : e, () => act('react/' + post.id, { emoji: post.reaction === e ? '' : e }), post.reaction === e ? 'on' : ''))));
+  node.append(el('div', { className: 'row' }, ...EMOJI.map(e => btn(post.counts[e] ? `${e} ${post.counts[e]}` : e, () => { if (post.reaction !== e) { popped = post.id + e; burst(e); } act('react/' + post.id, { emoji: post.reaction === e ? '' : e }); }, (post.reaction === e ? 'on' : '') + (popped === post.id + e ? ' pop' : '')))));
   const actions = el('div', { className: 'row' },
     btn(`💬 Reply (${post.replies.length})`, () => { openId = openId === post.id ? null : post.id; render(); }),
     btn('🔁 Repost', () => act('post', { quote: post.id })),
@@ -145,8 +221,8 @@ function card(post) {
     }));
   if (me.admin) actions.append(btn('📌 Pin', () => act('pin/' + post.id)));
   if (post.mine) actions.append(btn('✏️ Edit', () => { const t = prompt('Edit your post', post.text); if (t?.trim()) act('edit/' + post.id, { text: t }); }));
-  if (post.canDelete) actions.append(btn('🗑 Delete', () => { if (confirm('Delete this post?')) act('delete/' + post.id); }));
-  node.append(actions, ...post.replies.map(r => el('div', { className: 'reply' }, head(r), rich(r.text), ...r.canDelete ? [btn('Delete reply', () => { if (confirm('Delete this reply?')) act('delreply/' + r.id); })] : [])));
+  if (post.canDelete) actions.append(btn('🗑 Delete', () => { if (confirm('Delete this post?')) fadeAct(node, 'delete/' + post.id); }));
+  node.append(actions, ...post.replies.map(r => el('div', { className: 'reply' }, head(r), rich(r.text), ...r.canDelete ? [btn('Delete reply', e => { if (confirm('Delete this reply?')) fadeAct(e.target.closest('.reply'), 'delreply/' + r.id); })] : [])));
   if (openId === post.id) {
     const input = el('input', { id: 'replyInput', maxLength: 280, placeholder: 'Write a reply', ariaLabel: 'Reply' });
     node.append(el('form', { onsubmit: async e => {
@@ -167,7 +243,10 @@ function render() {
   const list = posts.filter(p => (tab !== 'Mine' || p.mine) && (tab !== 'Saved' || p.saved))
     .filter(p => !q || [p.name, p.text, p.quote?.text, ...p.replies.map(r => r.name + ' ' + r.text)].join(' ').toLowerCase().includes(q))
     .sort((a, b) => (tab === 'Top' ? score(b) - score(a) : b.pinned - a.pinned) || b.time - a.time);
-  $('feed').replaceChildren(...list.length ? list.map(card) : [el('p', { className: 'muted' }, 'Nothing here yet.')]);
+  $('feed').replaceChildren(...list.length ? list.map(card) : [el('p', { className: 'muted enter' }, 'Nothing here yet.')]);
+  [...$('feed').querySelectorAll('.enter')].forEach((n, i) => n.style.animationDelay = Math.min(i, 8) * 70 + 'ms');
+  list.forEach(p => shown.add(p.id));
+  popped = '';
   const mine = posts.filter(p => p.mine);
   $('stats').textContent = `${mine.length} posts · ${mine.reduce((n, p) => n + p.replies.length, 0)} replies on them`;
 }
